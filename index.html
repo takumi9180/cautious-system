@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#F2F2F7">
+<title>大メモ</title>
+<style>
+:root{
+  --bg:#F2F2F7; --card:#FFFFFF; --note-bg:#FFFFFF;
+  --text:#000; --text2:#8E8E93; --sep:#E5E5EA;
+  --accent:#E6A800; --accent-soft:#FFF6DC;
+  --green:#34C759; --blue:#007AFF; --red:#FF3B30;
+  --tabbar:rgba(249,249,249,.94);
+}
+body.dark{
+  --bg:#000; --card:#1C1C1E; --note-bg:#1C1C1E;
+  --text:#FFF; --text2:#98989E; --sep:#38383A;
+  --accent:#FFD60A; --accent-soft:#3A3320;
+  --tabbar:rgba(22,22,24,.94);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Helvetica Neue",sans-serif;
+  background:var(--bg);color:var(--text);
+  display:flex;flex-direction:column;
+  height:100dvh;overflow:hidden;
+  padding-top:env(safe-area-inset-top);
+}
+header.nav{padding:12px 16px 4px;display:flex;justify-content:space-between;align-items:center}
+header.nav .side{font-size:.95rem;color:var(--accent);min-width:64px;background:none;border:none;font-family:inherit;cursor:pointer;text-align:left}
+.mode-btn{background:none;border:none;color:var(--accent);font-size:1.25rem;cursor:pointer;padding:2px 6px}
+.large-title{padding:0 16px 8px;font-size:1.8rem;font-weight:800;letter-spacing:-.02em}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.screen{display:none;min-height:100%}
+.screen.active{display:block}
+.group{margin:0 16px 20px;background:var(--card);border-radius:12px;overflow:hidden}
+.group-label{margin:0 32px 6px;font-size:.78rem;color:var(--text2)}
+.empty{padding:24px 16px;text-align:center;color:var(--text2);font-size:.85rem;line-height:1.7}
+
+/* 大メモ */
+#s-big{background:var(--note-bg)}
+.note-date{text-align:center;font-size:.72rem;color:var(--text2);padding:8px 0 10px}
+.note-done{padding:0 20px;font-size:1rem;line-height:1.85;color:var(--text2);white-space:pre-wrap;word-break:break-word}
+.processed{display:flex;align-items:center;gap:8px;margin:8px 20px;font-size:.7rem;color:var(--accent)}
+.processed::before,.processed::after{content:"";flex:1;border-top:1px dashed var(--accent)}
+#bigInput{
+  display:block;width:100%;min-height:40dvh;padding:4px 20px 140px;
+  border:none;outline:none;resize:none;background:transparent;color:var(--text);
+  font-family:inherit;font-size:1rem;line-height:1.85;
+}
+.organize{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(76px + env(safe-area-inset-bottom));
+  background:var(--accent);color:#3A2E00;border:none;border-radius:999px;
+  padding:11px 22px;font-family:inherit;font-size:.88rem;font-weight:700;
+  box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer;white-space:nowrap;z-index:5;
+}
+.organize:disabled{opacity:.55}
+.organize small{font-weight:500;opacity:.75;margin-left:6px}
+
+/* 小メモ */
+.cell{display:flex;align-items:center;gap:10px;padding:11px 14px;position:relative;font-size:.97rem;cursor:pointer}
+.cell+.cell::before,.cell+.notecell::before,.notecell+.cell::before,.notecell+.notecell::before{
+  content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}
+.cell .icon{width:22px;text-align:center;color:var(--accent);flex:none}
+.cell .grow{flex:1;min-width:0;font-weight:600}
+.cell .count{color:var(--text2);font-size:.9rem}
+.notecell{display:block;padding:10px 14px 10px 38px;position:relative;cursor:pointer}
+.notecell .t{font-weight:600;font-size:.93rem;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.notecell .p{font-size:.8rem;color:var(--text2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:.64rem;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font-weight:600;flex:none}
+.pill.lock{background:rgba(142,142,147,.18);color:var(--text2)}
+.addrow{color:var(--accent);font-weight:600}
+
+/* 編集者 */
+.entry{padding:12px 14px;position:relative}
+.entry+.entry::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}
+.entry .kind{font-size:.68rem;font-weight:700;color:var(--accent);letter-spacing:.05em}
+.entry .kind.prop{color:var(--red)}
+.entry .kind.rej{color:var(--text2)}
+.entry .what{font-size:.9rem;margin:3px 0 5px;line-height:1.5;word-break:break-word}
+.diff{font-size:.8rem;border-radius:8px;overflow:hidden;margin-bottom:6px}
+.diff .add{background:rgba(52,199,89,.14);color:var(--green);padding:4px 8px;white-space:pre-wrap;word-break:break-word}
+.diff .add::before{content:"+ ";font-weight:700}
+.entry .time{font-size:.68rem;color:var(--text2)}
+.entry .undo{color:var(--blue);cursor:pointer}
+.actions{display:flex;gap:8px;margin:8px 0 4px}
+.actions button{flex:1;padding:8px 0;border-radius:9px;font-family:inherit;font-size:.82rem;font-weight:600;cursor:pointer}
+.btn-ok{background:var(--accent);border:none;color:#3A2E00}
+.btn-no{background:none;border:1px solid var(--sep);color:var(--text2)}
+
+/* 設定 */
+.set-cell{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:11px 14px;position:relative;font-size:.93rem}
+.set-cell+.set-cell::before{content:"";position:absolute;top:0;left:14px;right:0;height:1px;background:var(--sep)}
+.sw{width:50px;height:30px;border-radius:999px;background:var(--green);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;right:2px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:all .2s}
+.sw.off{background:rgba(120,120,128,.32)}
+.sw.off::after{right:22px}
+input[type=range]{width:110px;accent-color:var(--accent)}
+.seg{display:flex;background:rgba(120,120,128,.16);border-radius:9px;padding:2px}
+.seg button{border:none;background:none;padding:5px 11px;border-radius:7px;font-family:inherit;font-size:.78rem;color:var(--text);cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.set-cell input[type=password],.set-cell input[type=text].key{
+  flex:1;border:none;background:none;outline:none;color:var(--text);
+  font-family:inherit;font-size:.88rem;text-align:right;min-width:0}
+.hint{margin:-12px 32px 20px;font-size:.7rem;color:var(--text2);line-height:1.6}
+
+/* タブバー */
+nav.tabs{display:flex;border-top:.5px solid var(--sep);background:var(--tabbar);
+  backdrop-filter:blur(12px);padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+nav.tabs button{flex:1;padding:8px 0 4px;background:none;border:none;cursor:pointer;
+  font-family:inherit;font-size:.62rem;color:var(--text2);position:relative}
+nav.tabs button .ic{display:block;font-size:1.3rem;margin-bottom:1px}
+nav.tabs button.on{color:var(--accent)}
+nav.tabs button .dot{display:none;position:absolute;top:6px;right:26%;width:8px;height:8px;border-radius:50%;background:var(--red)}
+nav.tabs button .dot.show{display:block}
+
+/* メモ編集モーダル */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;z-index:20}
+.modal-bg.show{display:flex;align-items:flex-end}
+.modal{background:var(--bg);width:100%;max-height:88dvh;border-radius:16px 16px 0 0;
+  display:flex;flex-direction:column;overflow:hidden}
+.modal .mhead{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}
+.modal .mhead button{background:none;border:none;color:var(--accent);font-family:inherit;font-size:.95rem;cursor:pointer;font-weight:600}
+.modal .mbody{overflow-y:auto;padding-bottom:24px}
+.modal input.title{width:calc(100% - 32px);margin:0 16px 12px;padding:10px 12px;
+  border:none;border-radius:10px;background:var(--card);color:var(--text);
+  font-family:inherit;font-size:1rem;font-weight:700;outline:none}
+.modal textarea{width:calc(100% - 32px);margin:0 16px 16px;min-height:30dvh;padding:12px;
+  border:none;border-radius:10px;background:var(--card);color:var(--text);
+  font-family:inherit;font-size:.95rem;line-height:1.7;outline:none;resize:vertical}
+.modal select{border:none;background:none;color:var(--text2);font-family:inherit;font-size:.9rem;text-align:right}
+.danger{color:var(--red) !important}
+
+/* トースト */
+#toast{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(130px + env(safe-area-inset-bottom));
+  background:rgba(40,40,44,.95);color:#fff;font-size:.82rem;
+  padding:10px 18px;border-radius:999px;opacity:0;pointer-events:none;
+  transition:opacity .25s;z-index:30;max-width:88%;text-align:center}
+#toast.show{opacity:1}
+.spin{display:inline-block;animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header class="nav">
+  <button class="side" id="navAction"></button>
+  <button class="mode-btn" id="modeBtn">☾</button>
+</header>
+<div class="large-title" id="title">大メモ</div>
+
+<main>
+  <!-- ============ 大メモ ============ -->
+  <section class="screen active" id="s-big">
+    <div class="note-date" id="bigDate"></div>
+    <div class="note-done" id="bigDone"></div>
+    <div class="processed" id="procLine" style="display:none">ここまで整理済み</div>
+    <textarea id="bigInput" placeholder="なんでも、ここに書く"></textarea>
+    <button class="organize" id="organizeBtn">今すぐ整理<small id="autoHint"></small></button>
+  </section>
+
+  <!-- ============ 小メモ ============ -->
+  <section class="screen" id="s-small">
+    <div class="group-label">フォルダ</div>
+    <div id="treeArea"></div>
+  </section>
+
+  <!-- ============ 編集者 ============ -->
+  <section class="screen" id="s-editor">
+    <div id="logArea"></div>
+  </section>
+
+  <!-- ============ 設定 ============ -->
+  <section class="screen" id="s-set">
+    <div class="group-label">外観</div>
+    <div class="group">
+      <div class="set-cell">テーマ
+        <div class="seg" id="themeSeg">
+          <button data-mode="system">自動</button>
+          <button data-mode="light">ライト</button>
+          <button data-mode="dark">ダーク</button>
+        </div>
+      </div>
+    </div>
+    <div class="group-label">AI整理</div>
+    <div class="group">
+      <div class="set-cell">自動整理を有効にする<span class="sw" id="swAuto"></span></div>
+      <div class="set-cell">整理のタイミング
+        <div class="seg" id="delaySeg">
+          <button data-v="60">1分</button>
+          <button data-v="300">5分</button>
+          <button data-v="600">10分</button>
+        </div>
+      </div>
+      <div class="set-cell">AIの積極性<input type="range" id="aggr" min="1" max="3" step="1"></div>
+    </div>
+    <div class="group-label">接続</div>
+    <div class="group">
+      <div class="set-cell">APIキー<input type="password" class="key" id="apiKey" placeholder="未設定(タップして入力)"></div>
+    </div>
+    <div class="hint">Claude内のプレビューではキー不要で動きます。GitHub Pagesに公開した後は、Anthropicで発行した自分のAPIキーをここに入れてください(この端末の中だけに保存され、コードには含まれません)。キーをHTMLに直接書き込むのは絶対に避けてください。</div>
+    <div class="group-label">安全</div>
+    <div class="group">
+      <div class="set-cell">手動編集したメモを自動でロック<span class="sw" id="swAutoLock"></span></div>
+    </div>
+    <div class="hint">ロック中のメモへのAIの変更は、自動では反映されず「編集者」タブで提案されます。</div>
+    <div class="group-label">データ</div>
+    <div class="group">
+      <div class="set-cell danger" id="resetBtn" style="cursor:pointer">すべてのデータを消去</div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="on" data-s="s-big" data-t="大メモ"><span class="ic">✎</span>大メモ</button>
+  <button data-s="s-small" data-t="小メモ"><span class="ic">🗂</span>小メモ</button>
+  <button data-s="s-editor" data-t="編集者"><span class="ic">✓</span>編集者<span class="dot" id="editorDot"></span></button>
+  <button data-s="s-set" data-t="設定"><span class="ic">⚙</span>設定</button>
+</nav>
+
+<!-- メモ編集モーダル -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <div class="mhead">
+      <button id="mDelete" class="danger">削除</button>
+      <button id="mClose">完了</button>
+    </div>
+    <div class="mbody">
+      <input class="title" id="mTitle" placeholder="タイトル">
+      <textarea id="mContent" placeholder="内容"></textarea>
+      <div class="group">
+        <div class="set-cell">フォルダ<select id="mFolder"></select></div>
+        <div class="set-cell">ロック(AIの自動編集を防ぐ)<span class="sw off" id="mLock"></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ====================================================================
+   保存まわり:localStorageが使えない環境(Claudeのプレビュー等)では
+   メモリ上に保持する。GitHub Pages公開後は端末に永続保存される。
+==================================================================== */
+const store = {
+  mem: {},
+  get(k){ try{ const v = localStorage.getItem(k); if(v !== null) return v; }catch(e){} return (k in this.mem) ? this.mem[k] : null; },
+  set(k,v){ this.mem[k] = v; try{ localStorage.setItem(k,v); }catch(e){} },
+  del(k){ delete this.mem[k]; try{ localStorage.removeItem(k); }catch(e){} }
+};
+
+/* ============================ 状態 ============================ */
+const defaultState = () => ({
+  big: { content: "", processedUpTo: 0, updatedAt: Date.now() },
+  folders: [],          // {id, name}
+  memos: [],            // {id, folderId, title, content, locked, badge, updatedAt}
+  log: [],              // {id, kind, status, text, diff, action, ts}
+  seen: 0               // 編集者タブを最後に見た時刻(赤バッジ用)
+});
+let state;
+try { state = JSON.parse(store.get("memoapp") || "null") || defaultState(); }
+catch(e){ state = defaultState(); }
+
+const settings = Object.assign(
+  { theme:"system", auto:true, delay:300, aggr:2, apiKey:"", autoLock:true },
+  JSON.parse(store.get("memoapp_settings") || "{}")
+);
+
+const save = () => store.set("memoapp", JSON.stringify(state));
+const saveSettings = () => store.set("memoapp_settings", JSON.stringify(settings));
+const uid = () => Math.random().toString(36).slice(2,10);
+const $ = id => document.getElementById(id);
+
+/* ============================ ユーティリティ ============================ */
+function toast(msg){
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 2600);
+}
+function timeAgo(ts){
+  const s = (Date.now()-ts)/1000;
+  if(s<60) return "たった今";
+  if(s<3600) return Math.floor(s/60)+"分前";
+  if(s<86400) return Math.floor(s/3600)+"時間前";
+  return new Date(ts).toLocaleDateString("ja-JP",{month:"numeric",day:"numeric"});
+}
+function esc(s){ return (s||"").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function folderByName(name){ return state.folders.find(f=>f.name===name); }
+function memoByTitle(title){ return state.memos.find(m=>m.title===title); }
+
+/* ============================ テーマ ============================ */
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(){
+  const dark = settings.theme==="dark" || (settings.theme==="system" && mq.matches);
+  document.body.classList.toggle("dark", dark);
+  $("modeBtn").textContent = dark ? "☀" : "☾";
+  document.querySelectorAll("#themeSeg button").forEach(b=>b.classList.toggle("on", b.dataset.mode===settings.theme));
+}
+mq.addEventListener("change", applyTheme);
+$("modeBtn").addEventListener("click", ()=>{
+  const dark = document.body.classList.contains("dark");
+  settings.theme = dark ? "light" : "dark"; saveSettings(); applyTheme();
+});
+document.querySelectorAll("#themeSeg button").forEach(b=>b.addEventListener("click", ()=>{
+  settings.theme = b.dataset.mode; saveSettings(); applyTheme();
+}));
+
+/* ============================ タブ ============================ */
+let current = "s-big";
+const tabs = document.querySelectorAll("nav.tabs button");
+tabs.forEach(b=>b.addEventListener("click", ()=>switchTab(b.dataset.s)));
+function switchTab(id){
+  current = id;
+  tabs.forEach(x=>x.classList.toggle("on", x.dataset.s===id));
+  document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("active", s.id===id));
+  $("title").textContent = document.querySelector(`nav button[data-s="${id}"]`).dataset.t;
+  $("navAction").textContent = (id==="s-small") ? "+ フォルダ" : "";
+  $("organizeBtn").style.display = (id==="s-big") ? "" : "none";
+  if(id==="s-editor"){ state.seen = Date.now(); save(); updateDot(); }
+  if(id==="s-small") renderTree();
+  if(id==="s-editor") renderLog();
+}
+$("navAction").addEventListener("click", ()=>{
+  if(current!=="s-small") return;
+  const name = prompt("フォルダ名");
+  if(!name) return;
+  if(folderByName(name)) return toast("同名のフォルダがあります");
+  state.folders.push({id:uid(), name});
+  save(); renderTree();
+});
+function updateDot(){
+  const unseen = state.log.some(l=>l.ts > state.seen);
+  $("editorDot").classList.toggle("show", unseen);
+}
+
+/* ============================ 大メモ ============================ */
+const bigInput = $("bigInput");
+function renderBig(){
+  const done = state.big.content.slice(0, state.big.processedUpTo);
+  $("bigDone").textContent = done;
+  $("procLine").style.display = done ? "" : "none";
+  bigInput.value = state.big.content.slice(state.big.processedUpTo);
+  $("bigDate").textContent = new Date(state.big.updatedAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+let autoTimer = null;
+bigInput.addEventListener("input", ()=>{
+  state.big.content = state.big.content.slice(0, state.big.processedUpTo) + bigInput.value;
+  state.big.updatedAt = Date.now();
+  save();
+  $("bigDate").textContent = new Date().toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+  scheduleAuto();
+});
+function scheduleAuto(){
+  clearTimeout(autoTimer);
+  if(!settings.auto) { $("autoHint").textContent=""; return; }
+  $("autoHint").textContent = "自動整理: 待機中";
+  autoTimer = setTimeout(()=>{ organize(true); }, settings.delay*1000);
+}
+
+/* ============================ 小メモ(ツリー) ============================ */
+function renderTree(){
+  const area = $("treeArea");
+  area.innerHTML = "";
+  if(state.folders.length===0 && state.memos.length===0){
+    area.innerHTML = `<div class="group"><div class="empty">まだメモがありません。<br>「大メモ」に書いて整理すると、ここに分類されます。<br>左上の「+ フォルダ」で手動作成もできます。</div></div>`;
+    return;
+  }
+  const group = document.createElement("div");
+  group.className = "group";
+  const noFolder = {id:null, name:"未分類"};
+  const list = [...state.folders];
+  if(state.memos.some(m=>!m.folderId)) list.push(noFolder);
+  for(const f of list){
+    const memos = state.memos.filter(m=>m.folderId===f.id);
+    const cell = document.createElement("div");
+    cell.className = "cell";
+    cell.innerHTML = `<span class="icon">📁</span><span class="grow">${esc(f.name)}</span><span class="count">${memos.length}</span>`;
+    group.appendChild(cell);
+    for(const m of memos){
+      const nc = document.createElement("div");
+      nc.className = "notecell";
+      nc.innerHTML = `<div class="t">${esc(m.title)}
+          ${m.locked?'<span class="pill lock">🔒 ロック中</span>':""}
+          ${m.badge?`<span class="pill">${esc(m.badge)}</span>`:""}</div>
+        <div class="p">${esc((m.content||"").split("\n")[0])}</div>`;
+      nc.addEventListener("click", ()=>openMemo(m.id));
+      group.appendChild(nc);
+    }
+  }
+  area.appendChild(group);
+}
+
+/* メモ編集モーダル */
+let editingId = null;
+function openMemo(id){
+  const m = state.memos.find(x=>x.id===id); if(!m) return;
+  editingId = id;
+  $("mTitle").value = m.title;
+  $("mContent").value = m.content;
+  $("mLock").classList.toggle("off", !m.locked);
+  const sel = $("mFolder");
+  sel.innerHTML = `<option value="">未分類</option>` +
+    state.folders.map(f=>`<option value="${f.id}" ${f.id===m.folderId?"selected":""}>${esc(f.name)}</option>`).join("");
+  $("modalBg").classList.add("show");
+}
+$("mLock").addEventListener("click", ()=>$("mLock").classList.toggle("off"));
+$("mClose").addEventListener("click", ()=>{
+  const m = state.memos.find(x=>x.id===editingId); if(!m) return closeModal();
+  const changed = m.title!==$("mTitle").value || m.content!==$("mContent").value;
+  m.title = $("mTitle").value || "無題";
+  m.content = $("mContent").value;
+  m.folderId = $("mFolder").value || null;
+  const lockedNow = !$("mLock").classList.contains("off");
+  if(changed && settings.autoLock && !m.locked && !lockedNow){
+    m.locked = true; toast("編集したのでロックしました(設定で変更可)");
+  } else m.locked = lockedNow;
+  m.badge = ""; m.updatedAt = Date.now();
+  save(); closeModal(); renderTree();
+});
+$("mDelete").addEventListener("click", ()=>{
+  if(!confirm("このメモを削除しますか?")) return;
+  state.memos = state.memos.filter(x=>x.id!==editingId);
+  save(); closeModal(); renderTree();
+});
+function closeModal(){ $("modalBg").classList.remove("show"); editingId=null; }
+$("modalBg").addEventListener("click", e=>{ if(e.target===$("modalBg")) $("mClose").click(); });
+
+/* ============================ 編集者(タイムライン) ============================ */
+function addLog(kind, status, text, diff, action){
+  state.log.unshift({id:uid(), kind, status, text, diff:diff||"", action:action||null, ts:Date.now()});
+  state.log = state.log.slice(0,200);
+  save(); updateDot();
+}
+function renderLog(){
+  const area = $("logArea");
+  if(state.log.length===0){
+    area.innerHTML = `<div class="group"><div class="empty">AIによる変更はまだありません。<br>大メモを書いて「今すぐ整理」を押してみてください。</div></div>`;
+    return;
+  }
+  const group = document.createElement("div");
+  group.className = "group";
+  for(const l of state.log){
+    const e = document.createElement("div");
+    e.className = "entry";
+    let kindCls = l.status==="proposed" ? "prop" : (l.status==="rejected" ? "rej" : "");
+    let kindTxt = {applied:"自動適用", proposed:"提案中", rejected:"却下済み", manual:"手動承認", undone:"取り消し済み"}[l.status] || "";
+    let html = `<div class="kind ${kindCls}">${kindTxt} · ${esc(l.kind)}</div>
+      <div class="what">${l.text}</div>`;
+    if(l.diff) html += `<div class="diff"><div class="add">${esc(l.diff)}</div></div>`;
+    if(l.status==="proposed"){
+      html += `<div class="actions">
+        <button class="btn-ok" data-ap="${l.id}">承認して反映</button>
+        <button class="btn-no" data-rj="${l.id}">却下</button></div>`;
+    }
+    html += `<div class="time">${timeAgo(l.ts)}${l.status==="applied"&&l.action?' · <span class="undo" data-un="'+l.id+'">元に戻す</span>':""}</div>`;
+    e.innerHTML = html;
+    group.appendChild(e);
+  }
+  area.innerHTML = "";
+  area.appendChild(group);
+  area.querySelectorAll("[data-ap]").forEach(b=>b.addEventListener("click",()=>resolveProposal(b.dataset.ap,true)));
+  area.querySelectorAll("[data-rj]").forEach(b=>b.addEventListener("click",()=>resolveProposal(b.dataset.rj,false)));
+  area.querySelectorAll("[data-un]").forEach(b=>b.addEventListener("click",()=>undoLog(b.dataset.un)));
+}
+function resolveProposal(id, ok){
+  const l = state.log.find(x=>x.id===id); if(!l) return;
+  if(ok && l.action){ applyAction(l.action, true); l.status="manual"; }
+  else l.status = "rejected";
+  save(); renderLog(); renderTree();
+}
+function undoLog(id){
+  const l = state.log.find(x=>x.id===id); if(!l || !l.action) return;
+  const a = l.action;
+  if(a.type==="create_memo"){
+    state.memos = state.memos.filter(m=>m.title!==a.title || m.content!==a.content);
+  } else if(a.type==="append_memo"){
+    const m = memoByTitle(a.title);
+    if(m) m.content = m.content.replace(new RegExp("\n?"+a.line.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"$"), "");
+  } else if(a.type==="create_folder"){
+    const f = folderByName(a.name);
+    if(f){ state.memos.forEach(m=>{ if(m.folderId===f.id) m.folderId=null; });
+      state.folders = state.folders.filter(x=>x.id!==f.id); }
+  }
+  l.status = "undone"; l.action = null;
+  save(); renderLog(); renderTree(); toast("元に戻しました");
+}
+
+/* ============================ AIアクションの適用 ============================ */
+function applyAction(a, force){
+  if(a.type==="create_folder"){
+    if(!folderByName(a.name)) state.folders.push({id:uid(), name:a.name});
+    return {ok:true};
+  }
+  if(a.type==="create_memo"){
+    let f = a.folder ? folderByName(a.folder) : null;
+    if(a.folder && !f){ f = {id:uid(), name:a.folder}; state.folders.push(f); }
+    state.memos.push({id:uid(), folderId:f?f.id:null, title:a.title||"無題",
+      content:a.content||"", locked:false, badge:"新規", updatedAt:Date.now()});
+    return {ok:true};
+  }
+  if(a.type==="append_memo"){
+    const m = memoByTitle(a.title);
+    if(!m) return {ok:false, reason:"対象なし"};
+    if(m.locked && !force) return {ok:false, reason:"locked"};
+    m.content = m.content ? m.content + "\n" + a.line : a.line;
+    m.badge = "AIが更新"; m.updatedAt = Date.now();
+    return {ok:true};
+  }
+  return {ok:false};
+}
+
+/* ============================ AI呼び出し(第2段階) ============================ */
+function buildPrompt(unprocessed){
+  const aggrTxt = {1:"控えめに(確実なものだけ整理)",2:"普通に",3:"積極的に(細かく分類)"}[settings.aggr];
+  const memosDesc = state.memos.map(m=>{
+    const f = state.folders.find(x=>x.id===m.folderId);
+    return `- タイトル「${m.title}」(フォルダ: ${f?f.name:"未分類"}${m.locked?" / ロック中":""})\n  内容冒頭: ${(m.content||"").slice(0,60)}`;
+  }).join("\n") || "(なし)";
+  return `あなたはメモ整理AIです。ユーザーが書き散らかした「未整理テキスト」を読み、内容ごとに小さなメモへ整理してください。整理は${aggrTxt}行ってください。
+
+既存フォルダ: ${state.folders.map(f=>f.name).join(" / ") || "(なし)"}
+既存メモ:
+${memosDesc}
+
+未整理テキスト:
+"""
+${unprocessed}
+"""
+
+ルール:
+- 既存メモと同じ話題なら append_memo でそのメモに1行追加する(titleは既存メモのタイトルと完全一致させる)
+- 新しい話題は create_memo(適切な folder 名を付ける。既存フォルダ名を優先し、無ければ新しい名前でよい)
+- フォルダだけ先に作りたい場合は create_folder
+- 内容は日本語で簡潔に。元の文意を変えない
+- 必ず次のJSONだけを出力する。説明文やマークダウンの装飾は一切付けない:
+{"actions":[{"type":"create_folder","name":"..."},{"type":"create_memo","folder":"...","title":"...","content":"..."},{"type":"append_memo","title":"...","line":"..."}]}`;
+}
+
+async function callAI(prompt){
+  const headers = {"Content-Type":"application/json"};
+  if(settings.apiKey){
+    headers["x-api-key"] = settings.apiKey;
+    headers["anthropic-version"] = "2023-06-01";
+    headers["anthropic-dangerous-direct-browser-access"] = "true";
+  }
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST", headers,
+    body: JSON.stringify({
+      model:"claude-sonnet-4-6",
+      max_tokens:1000,
+      messages:[{role:"user", content:prompt}]
+    })
+  });
+  if(!res.ok) throw new Error("API応答エラー (" + res.status + ")");
+  const data = await res.json();
+  const text = (data.content||[]).map(c=>c.text||"").join("");
+  const clean = text.replace(/```json|```/g,"").trim();
+  return JSON.parse(clean);
+}
+
+let organizing = false;
+async function organize(isAuto){
+  if(organizing) return;
+  const unprocessed = state.big.content.slice(state.big.processedUpTo).trim();
+  if(!unprocessed){ if(!isAuto) toast("未整理の内容がありません"); return; }
+  organizing = true;
+  const btn = $("organizeBtn");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin">⟳</span> 整理中…';
+  try{
+    const result = await callAI(buildPrompt(unprocessed));
+    const actions = Array.isArray(result.actions) ? result.actions : [];
+    let applied = 0, proposed = 0;
+    for(const a of actions){
+      if(a.type==="append_memo"){
+        const m = memoByTitle(a.title);
+        if(m && m.locked){
+          addLog("追記(ロック中のメモ)","proposed",
+            `<b>${esc(a.title)}</b> に1行追加します`, a.line, a);
+          proposed++; continue;
+        }
+      }
+      const r = applyAction(a, false);
+      if(r.ok){
+        applied++;
+        if(a.type==="create_folder") addLog("分類変更","applied",`フォルダ <b>${esc(a.name)}</b> を作成しました`,"",a);
+        if(a.type==="create_memo") addLog("新規作成","applied",`「${esc(a.folder||"未分類")}」に <b>${esc(a.title)}</b> を作成しました`, a.content, a);
+        if(a.type==="append_memo") addLog("追記","applied",`<b>${esc(a.title)}</b> を更新しました`, a.line, a);
+      }
+    }
+    state.big.processedUpTo = state.big.content.length;
+    state.big.updatedAt = Date.now();
+    save(); renderBig(); renderTree(); updateDot();
+    toast(`整理完了: ${applied}件反映` + (proposed?` / ${proposed}件は提案中(編集者タブ)`:""));
+  }catch(err){
+    console.error(err);
+    if(!settings.apiKey){
+      toast("AIに接続できませんでした。公開版で使うには設定からAPIキーを入れてください");
+    } else {
+      toast("整理に失敗しました: " + err.message);
+    }
+  }finally{
+    organizing = false;
+    btn.disabled = false;
+    btn.innerHTML = '今すぐ整理<small id="autoHint"></small>';
+  }
+}
+$("organizeBtn").addEventListener("click", ()=>organize(false));
+
+/* ============================ 設定 ============================ */
+function renderSettings(){
+  $("swAuto").classList.toggle("off", !settings.auto);
+  $("swAutoLock").classList.toggle("off", !settings.autoLock);
+  $("aggr").value = settings.aggr;
+  $("apiKey").value = settings.apiKey;
+  document.querySelectorAll("#delaySeg button").forEach(b=>b.classList.toggle("on", +b.dataset.v===settings.delay));
+}
+$("swAuto").addEventListener("click", ()=>{ settings.auto=!settings.auto; saveSettings(); renderSettings(); scheduleAuto(); });
+$("swAutoLock").addEventListener("click", ()=>{ settings.autoLock=!settings.autoLock; saveSettings(); renderSettings(); });
+$("aggr").addEventListener("change", ()=>{ settings.aggr=+$("aggr").value; saveSettings(); });
+$("apiKey").addEventListener("change", ()=>{ settings.apiKey=$("apiKey").value.trim(); saveSettings(); toast("APIキーを保存しました(この端末内のみ)"); });
+document.querySelectorAll("#delaySeg button").forEach(b=>b.addEventListener("click", ()=>{
+  settings.delay = +b.dataset.v; saveSettings(); renderSettings();
+}));
+$("resetBtn").addEventListener("click", ()=>{
+  if(!confirm("すべてのメモ・履歴・設定を消去します。よろしいですか?")) return;
+  store.del("memoapp"); store.del("memoapp_settings");
+  location.reload();
+});
+
+/* ============================ 初期化 ============================ */
+applyTheme();
+renderBig();
+renderSettings();
+updateDot();
+switchTab("s-big");
+</script>
+</body>
+</html>
