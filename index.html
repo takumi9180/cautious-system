@@ -6,6 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#F2F2F7">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>大メモ</title>
 <style>
 :root{
@@ -212,8 +214,12 @@ nav.tabs button .dot.show{display:block}
     <div class="hint">ロック中のメモへのAIの変更は、自動では反映されず「編集者」タブで提案されます。</div>
     <div class="group-label">データ</div>
     <div class="group">
+      <div class="set-cell" id="exportBtn" style="cursor:pointer;color:var(--blue)">バックアップを書き出す(JSON)</div>
+      <div class="set-cell" id="importBtn" style="cursor:pointer;color:var(--blue)">バックアップを読み込む</div>
       <div class="set-cell danger" id="resetBtn" style="cursor:pointer">すべてのデータを消去</div>
     </div>
+    <div class="hint">バックアップにはメモ・履歴・設定(APIキー含む)が入ります。ファイルの保管場所には注意してください。</div>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
   </section>
 </main>
 
@@ -633,6 +639,42 @@ $("resetBtn").addEventListener("click", ()=>{
   store.del("memoapp"); store.del("memoapp_settings");
   location.reload();
 });
+
+/* ============================ バックアップ ============================ */
+$("exportBtn").addEventListener("click", ()=>{
+  const data = { app:"oomemo", version:1, exportedAt:new Date().toISOString(),
+                 state, settings };
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  const d = new Date();
+  a.download = `oomemo-backup-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+  toast("バックアップを書き出しました");
+});
+$("importBtn").addEventListener("click", ()=>$("importFile").click());
+$("importFile").addEventListener("change", e=>{
+  const file = e.target.files[0]; if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      if(data.app!=="oomemo" || !data.state) throw new Error("形式が違います");
+      if(!confirm("現在のデータをバックアップの内容で置き換えます。よろしいですか?")) return;
+      store.set("memoapp", JSON.stringify(data.state));
+      if(data.settings) store.set("memoapp_settings", JSON.stringify(data.settings));
+      location.reload();
+    }catch(err){ toast("読み込めませんでした: " + err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+});
+
+/* ============================ Service Worker(オフライン対応) ============================ */
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
 
 /* ============================ 初期化 ============================ */
 applyTheme();
